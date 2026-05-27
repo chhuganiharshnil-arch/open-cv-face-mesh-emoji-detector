@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>SOPHIE_OS // FACE_MATRIX v10.0</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Bebas+Neue&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Russo+One&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+<style>
+:root {
+  --kb: #002aff;
+  --ng: #39ff14;
+  --cr: #ff0066;
+  --am: #ffcc00;
+  --bg: #05060a;
+  --w: 1px solid rgba(255,255,255,0.06);
+  --accent: #002aff;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+
+body{
+  overflow:hidden;
+  background:var(--bg);
+  font-family:'Share Tech Mono',monospace;
+  color:#fff;
+  cursor:crosshair;
+  -webkit-tap-highlight-color:transparent;
+}
+
+/* ═══ HALFTONE BG PATTERN ═══ */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background-image:radial-gradient(circle,rgba(0,42,255,0.18) 1px,transparent 1px);
+  background-size:22px 22px;
+  pointer-events:none;z-index:0;
+  animation:halftone-shift 8s linear infinite;
+}
+@keyframes halftone-shift{
+  0%{background-position:0 0;}
+  100%{background-position:22px 22px;}
+}
+
+/* ═══ SCANLINES ═══ */
+body::after{
+  content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.12) 3px,rgba(0,0,0,0.12) 4px);
+  pointer-events:none;z-index:9000;
+  animation:scan-drift 4s linear infinite;
+}
+@keyframes scan-drift{
+  0%{background-position:0 0;}
+  100%{background-position:0 200px;}
+}
+
+/* ═══ ASCII LOADER ═══ */
+#loader{
+  position:fixed;inset:0;z-index:9999;background:#000;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:2rem;transition:opacity 0.8s;
+  background-image:radial-gradient(circle at 50% 50%,rgba(0,42,255,0.1) 0%,transparent 60%);
+}
+#loader.fade-out{opacity:0;pointer-events:none;}
+.loader-box{
+  border:1px solid rgba(0,42,255,0.4);
+  padding:2rem;
+  max-width:700px;width:100%;
+  position:relative;
+  background:rgba(0,0,0,0.9);
+}
+.loader-box::before,.loader-box::after{
+  content:'◈';position:absolute;
+  color:var(--kb);font-size:10px;
+}
+.loader-box::before{top:-6px;left:10px;}
+.loader-box::after{bottom:-6px;right:10px;}
+
+.ascii-art{
+  font-family:'VT323',monospace;
+  font-size:clamp(5px,1.1vw,12px);
+  color:var(--ng);
+  line-height:1.05;
+  text-align:center;
+  white-space:pre;
+  text-shadow:0 0 15px rgba(57,255,20,0.6);
+  letter-spacing:0;
+}
+.ascii-sub{
+  font-family:'VT323',monospace;
+  font-size:clamp(8px,1.5vw,16px);
+  color:rgba(0,42,255,0.9);
+  letter-spacing:6px;
+  text-align:center;
+  margin:0.5rem 0;
+  text-transform:uppercase;
+}
+.boot-lines{margin-top:1rem;}
+.boot-line{
+  font-family:'Share Tech Mono',monospace;
+  font-size:10px;color:#333;
+  margin:2px 0;letter-spacing:1px;
+  transition:color 0.2s;
+}
+.boot-line.done{color:var(--ng);}
+.boot-line.done::before{content:'[OK] ';}
+.boot-line.active{color:#fff;}
+.boot-line::before{content:'[ .. ] ';}
+.progress-bar{
+  height:2px;background:#0a0a0a;
+  margin-top:1rem;
+  border:1px solid #1a1a1a;
+  position:relative;overflow:hidden;
+}
+#boot-progress{
+  height:100%;background:var(--kb);
+  width:0%;transition:width 0.15s;
+  box-shadow:0 0 6px var(--kb);
+}
+.progress-bar::after{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent,transparent 4px,rgba(255,255,255,0.03) 4px,rgba(255,255,255,0.03) 5px);
+}
+
+/* ═══ PIXEL CORNERS ═══ */
+.px-corner{position:relative;}
+.px-corner::before,.px-corner::after{
+  content:'';position:absolute;
+  width:8px;height:8px;
+}
+.px-corner::before{top:-1px;left:-1px;border-top:2px solid var(--kb);border-left:2px solid var(--kb);}
+.px-corner::after{top:-1px;right:-1px;border-top:2px solid var(--kb);border-right:2px solid var(--kb);}
+.px-corner-b{position:relative;}
+.px-corner-b::before,.px-corner-b::after{
+  content:'';position:absolute;
+  width:8px;height:8px;
+}
+.px-corner-b::before{bottom:-1px;left:-1px;border-bottom:2px solid var(--kb);border-left:2px solid var(--kb);}
+.px-corner-b::after{bottom:-1px;right:-1px;border-bottom:2px solid var(--kb);border-right:2px solid var(--kb);}
+
+/* ═══ HEADER ═══ */
+header{
+  position:relative;z-index:100;
+  background:#000;
+  border-bottom:1px solid rgba(0,42,255,0.3);
+  height:46px;
+  display:flex;align-items:stretch;
+  overflow:hidden;
+}
+header::before{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent,transparent 40px,rgba(0,42,255,0.03) 40px,rgba(0,42,255,0.03) 41px);
+  pointer-events:none;
+}
+
+.hdr-brand{
+  display:flex;align-items:center;gap:10px;
+  padding:0 1.2rem;
+  border-right:1px solid rgba(0,42,255,0.3);
+  background:linear-gradient(90deg,rgba(0,42,255,0.15),transparent);
+  flex-shrink:0;
+}
+.brand-ascii{
+  font-family:'VT323',monospace;
+  font-size:10px;color:var(--kb);
+  line-height:1;letter-spacing:1px;
+  white-space:pre;
+  opacity:0.7;
+}
+.brand-name{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:20px;letter-spacing:4px;
+  color:#fff;line-height:1;
+}
+.brand-ver{font-size:7px;color:rgba(0,42,255,0.7);letter-spacing:2px;}
+
+.hdr-marquee{
+  flex:1;overflow:hidden;display:flex;align-items:center;
+  border-right:1px solid rgba(255,255,255,0.05);
+  position:relative;
+}
+.hdr-marquee::before,.hdr-marquee::after{
+  content:'';position:absolute;top:0;bottom:0;width:30px;z-index:2;
+}
+.hdr-marquee::before{left:0;background:linear-gradient(90deg,#000,transparent);}
+.hdr-marquee::after{right:0;background:linear-gradient(-90deg,#000,transparent);}
+.marquee-txt{
+  white-space:nowrap;animation:marquee 20s linear infinite;
+  font-size:9px;color:#333;letter-spacing:2px;
+}
+@keyframes marquee{from{transform:translateX(100vw);}to{transform:translateX(-100%);}}
+
+.hdr-right{display:flex;align-items:stretch;}
+.hdr-chip{
+  padding:0 12px;display:flex;align-items:center;gap:6px;
+  font-size:8px;letter-spacing:1.5px;
+  border-left:1px solid rgba(255,255,255,0.05);
+  color:#444;white-space:nowrap;
+}
+.hdr-chip.live{color:var(--ng);}
+.hdr-chip.warn{color:var(--am);}
+.dot-pulse{
+  width:5px;height:5px;border-radius:50%;background:var(--ng);
+  animation:dpulse 1.4s infinite;
+  flex-shrink:0;
+}
+@keyframes dpulse{
+  0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(57,255,20,0.5);}
+  50%{opacity:0.6;box-shadow:0 0 0 4px rgba(57,255,20,0);}
+}
+#hdr-clock{
+  font-family:'VT323',monospace;font-size:20px;
+  color:var(--ng);padding:0 14px;
+  border-left:1px solid rgba(255,255,255,0.05);
+  display:flex;align-items:center;
+  text-shadow:0 0 8px rgba(57,255,20,0.4);
+}
+
+/* ═══ LAYOUT ═══ */
+main{
+  display:grid;
+  grid-template-columns:44px 1fr 268px;
+  height:calc(100vh - 46px - 28px);
+  position:relative;z-index:10;
+  overflow:hidden;
+}
+
+/* ═══ LEFT DOCK ═══ */
+.left-dock{
+  background:#020304;
+  border-right:1px solid rgba(0,42,255,0.2);
+  display:flex;flex-direction:column;
+  align-items:center;padding:8px 0;gap:4px;
+  position:relative;z-index:20;
+}
+.left-dock::before{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 10px,rgba(0,42,255,0.02) 10px,rgba(0,42,255,0.02) 11px);
+  pointer-events:none;
+}
+.dock-btn{
+  width:32px;height:32px;
+  border:1px solid rgba(255,255,255,0.06);
+  background:transparent;
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;cursor:pointer;
+  transition:all 0.12s;
+  position:relative;z-index:1;
+}
+.dock-btn:hover{background:rgba(0,42,255,0.3);border-color:var(--kb);}
+.dock-btn.active{background:var(--ng);border-color:var(--ng);}
+.dock-div{width:20px;height:1px;background:rgba(255,255,255,0.06);}
+
+/* ASCII side labels */
+.dock-label{
+  font-family:'VT323',monospace;
+  font-size:8px;color:rgba(0,42,255,0.4);
+  letter-spacing:1px;
+  writing-mode:vertical-rl;
+  text-orientation:mixed;
+  transform:rotate(180deg);
+  padding:4px 0;
+}
+
+/* ═══ CENTER PANEL ═══ */
+.center{
+  display:flex;flex-direction:column;
+  background:#04050a;
+  position:relative;overflow:hidden;
+}
+
+/* ASCII grid overlay on center */
+.center::before{
+  content:'';position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(0,42,255,0.04) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,42,255,0.04) 1px,transparent 1px);
+  background-size:40px 40px;
+  pointer-events:none;z-index:1;
+}
+
+.vp-header{
+  background:#000;
+  border-bottom:1px solid rgba(0,42,255,0.2);
+  padding:0 10px;
+  display:flex;align-items:center;justify-content:space-between;
+  height:34px;flex-shrink:0;
+  position:relative;z-index:20;
+}
+.vp-title{
+  font-family:'VT323',monospace;
+  font-size:15px;letter-spacing:2px;
+  display:flex;align-items:center;gap:8px;color:#fff;
+}
+.vp-blink{
+  width:5px;height:5px;
+  background:var(--cr);
+  animation:blink-sq 1s step-end infinite;
+  flex-shrink:0;
+}
+@keyframes blink-sq{0%,100%{opacity:1;}50%{opacity:0;}}
+
+.vp-tabs{display:flex;gap:1px;}
+.vp-tab{
+  font-size:8px;padding:2px 8px;
+  border:1px solid rgba(255,255,255,0.06);
+  color:#333;cursor:pointer;letter-spacing:1px;
+  background:transparent;transition:all 0.1s;
+  font-family:'Share Tech Mono',monospace;
+}
+.vp-tab.on,.vp-tab:hover{color:#fff;border-color:var(--kb);background:rgba(0,42,255,0.15);}
+#tracker-pill{
+  font-size:8px;padding:2px 8px;
+  border:1px solid #222;color:#444;
+  letter-spacing:1px;font-family:'Share Tech Mono',monospace;
+}
+
+.viewport-wrap{
+  flex:1;position:relative;overflow:hidden;
+}
+
+/* ═══ VIEWPORT ASCII DECORATION ═══ */
+.vp-ascii-border{
+  position:absolute;
+  font-family:'VT323',monospace;
+  font-size:10px;
+  color:rgba(0,42,255,0.15);
+  pointer-events:none;z-index:5;
+  letter-spacing:0;line-height:1;white-space:pre;
+}
+.vp-ascii-tl{top:8px;left:8px;}
+.vp-ascii-tr{top:8px;right:8px;text-align:right;}
+.vp-ascii-bl{bottom:8px;left:8px;}
+.vp-ascii-br{bottom:8px;right:8px;text-align:right;}
+
+/* Cross-hair reticle */
+.reticle{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  pointer-events:none;z-index:5;opacity:0.15;
+}
+.reticle::before,.reticle::after{
+  content:'';position:absolute;background:rgba(0,42,255,0.8);
+}
+.reticle::before{width:1px;height:100px;top:-50px;left:0;}
+.reticle::after{height:1px;width:100px;top:0;left:-50px;}
+
+/* Pixel corners on viewport */
+.vp-px-corner{position:absolute;pointer-events:none;z-index:5;}
+.vp-px-corner.tl{top:8px;left:8px;width:16px;height:16px;border-top:1px solid rgba(0,42,255,0.5);border-left:1px solid rgba(0,42,255,0.5);}
+.vp-px-corner.tr{top:8px;right:8px;width:16px;height:16px;border-top:1px solid rgba(0,42,255,0.5);border-right:1px solid rgba(0,42,255,0.5);}
+.vp-px-corner.bl{bottom:8px;left:8px;width:16px;height:16px;border-bottom:1px solid rgba(0,42,255,0.5);border-left:1px solid rgba(0,42,255,0.5);}
+.vp-px-corner.br{bottom:8px;right:8px;width:16px;height:16px;border-bottom:1px solid rgba(0,42,255,0.5);border-right:1px solid rgba(0,42,255,0.5);}
+
+/* Ghost text */
+#ghost-txt{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  font-family:'VT323',monospace;
+  font-size:28px;color:rgba(255,255,255,0.05);
+  letter-spacing:8px;pointer-events:none;z-index:3;
+  white-space:nowrap;text-align:center;
+}
+
+/* PIP cam */
+.pip-cam{
+  position:absolute;top:10px;right:10px;
+  width:72px;height:72px;
+  border-radius:50%;overflow:hidden;
+  border:1px solid rgba(0,42,255,0.4);
+  background:#000;z-index:20;
+}
+.pip-cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:0.5;}
+/* Halftone ring around PIP */
+.pip-cam::after{
+  content:'';position:absolute;inset:-4px;
+  border-radius:50%;
+  background:conic-gradient(var(--kb) 0deg,transparent 90deg,var(--kb) 180deg,transparent 270deg,var(--kb) 360deg);
+  opacity:0.3;
+  animation:spin 4s linear infinite;
+  z-index:21;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* HUD text overlays */
+.hud{
+  position:absolute;
+  font-family:'Share Tech Mono',monospace;
+  font-size:8px;color:rgba(57,255,20,0.5);
+  letter-spacing:1px;pointer-events:none;z-index:20;
+  line-height:1.5;
+}
+.hud.tl{top:92px;left:10px;}
+.hud.bl{bottom:10px;left:10px;}
+.hud.br{bottom:10px;right:10px;}
+
+/* ═══ RIGHT PANEL ═══ */
+.right{
+  background:#060810;
+  border-left:1px solid rgba(0,42,255,0.15);
+  display:flex;flex-direction:column;
+  overflow-y:auto;overflow-x:hidden;
+}
+.right::-webkit-scrollbar{width:2px;}
+.right::-webkit-scrollbar-track{background:#000;}
+.right::-webkit-scrollbar-thumb{background:var(--kb);}
+
+/* Section */
+.rp-sec{border-bottom:1px solid rgba(255,255,255,0.04);}
+.rp-head{
+  background:#000;
+  border-bottom:1px solid rgba(255,255,255,0.03);
+  padding:5px 10px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.rp-ht{font-size:7px;letter-spacing:2px;color:#2a2a2a;text-transform:uppercase;}
+.badge{
+  font-size:7px;padding:1px 6px;letter-spacing:1px;
+  border:1px solid;font-family:'Share Tech Mono',monospace;
+}
+.badge-g{color:var(--ng);border-color:rgba(57,255,20,0.3);background:rgba(57,255,20,0.04);}
+.badge-b{color:#4488ff;border-color:rgba(68,136,255,0.3);background:rgba(68,136,255,0.04);}
+.badge-r{color:var(--cr);border-color:rgba(255,0,102,0.3);background:rgba(255,0,102,0.04);}
+.badge-y{color:var(--am);border-color:rgba(255,204,0,0.3);background:rgba(255,204,0,0.04);}
+
+/* ═══ EMOJI SECTION ═══ */
+.emo-zone{
+  padding:1rem;background:#000;
+  position:relative;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;
+}
+/* Halftone dots in emoji zone */
+.emo-zone::before{
+  content:'';position:absolute;inset:0;
+  background-image:radial-gradient(circle,rgba(0,42,255,0.12) 1px,transparent 1px);
+  background-size:12px 12px;pointer-events:none;
+}
+/* ASCII decoration */
+.emo-ascii-deco{
+  font-family:'VT323',monospace;
+  font-size:8px;color:rgba(0,42,255,0.2);
+  letter-spacing:2px;width:100%;text-align:center;
+  white-space:pre;line-height:1;
+  position:relative;z-index:1;
+}
+#emoji-disp{
+  font-size:64px;line-height:1;margin:0.5rem 0;
+  filter:drop-shadow(0 0 16px rgba(0,42,255,0.6));
+  transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+  position:relative;z-index:1;
+}
+#emoji-disp.pop{animation:epop 0.3s cubic-bezier(0.34,1.56,0.64,1);}
+@keyframes epop{0%{transform:scale(0.4) rotate(-8deg);opacity:0;}100%{transform:scale(1) rotate(0);opacity:1;}}
+
+#emoji-lbl{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:11px;letter-spacing:4px;
+  color:var(--kb);
+  background:rgba(0,42,255,0.08);
+  border:1px solid rgba(0,42,255,0.25);
+  padding:2px 10px;
+  position:relative;z-index:1;
+  white-space:nowrap;
+  overflow:hidden;
+}
+/* Pixel shimmer on label */
+#emoji-lbl::before{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent,transparent 3px,rgba(0,42,255,0.1) 3px,rgba(0,42,255,0.1) 4px);
+}
+
+.conf-wrap{width:100%;margin-top:0.6rem;position:relative;z-index:1;}
+.conf-row{display:flex;justify-content:space-between;font-size:7px;color:#2a2a2a;margin-bottom:3px;letter-spacing:1px;}
+.conf-bg{width:100%;height:2px;background:#0a0a0a;position:relative;}
+#conf-fill{height:100%;background:linear-gradient(90deg,var(--kb),var(--ng));transition:width 0.4s;box-shadow:0 0 6px rgba(57,255,20,0.4);}
+
+/* Pixel segmented bar variant */
+.seg-bar{display:flex;gap:2px;margin-top:4px;}
+.seg{width:8px;height:8px;background:#111;transition:background 0.3s;}
+.seg.lit{background:var(--kb);box-shadow:0 0 4px var(--kb);}
+
+/* ═══ HISTORY ═══ */
+.hist-wrap{padding:6px 8px;display:flex;flex-wrap:wrap;gap:3px;}
+.hist-item{
+  width:26px;height:26px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;
+  border:1px solid rgba(255,255,255,0.04);
+  background:#070809;
+  opacity:0.45;transition:all 0.2s;
+}
+.hist-item:first-child{opacity:1;border-color:rgba(0,42,255,0.4);background:#0d0f18;}
+
+/* ═══ DITHER CANVAS ═══ */
+.dither-wrap{padding:6px 8px;background:#000;height:110px;position:relative;}
+.dither-wrap::after{
+  content:'HALFTONE.CV';position:absolute;bottom:10px;right:10px;
+  font-size:7px;color:rgba(0,42,255,0.3);letter-spacing:2px;
+  font-family:'Share Tech Mono',monospace;
+}
+#cv-canvas{width:100%;height:100%;display:block;transform:scaleX(-1);}
+
+/* ═══ TELEMETRY ═══ */
+.tele-grid{padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.tele-cell{
+  background:#080a0e;
+  border:1px solid rgba(255,255,255,0.04);
+  padding:6px 8px;
+  position:relative;overflow:hidden;
+}
+/* Halftone micro-pattern per cell */
+.tele-cell::before{
+  content:'';position:absolute;inset:0;
+  background-image:radial-gradient(circle,rgba(0,42,255,0.07) 1px,transparent 1px);
+  background-size:8px 8px;
+  pointer-events:none;
+}
+.tele-lbl{font-size:6px;color:#222;letter-spacing:1.5px;text-transform:uppercase;position:relative;z-index:1;}
+.tele-val{
+  font-family:'VT323',monospace;font-size:22px;
+  color:var(--ng);line-height:1.1;
+  text-shadow:0 0 8px rgba(57,255,20,0.4);
+  position:relative;z-index:1;
+}
+.tele-cell-full{grid-column:span 2;background:#080a0e;border:1px solid rgba(255,255,255,0.04);padding:6px 8px;position:relative;overflow:hidden;}
+.tele-cell-full::before{content:'';position:absolute;inset:0;background-image:radial-gradient(circle,rgba(0,42,255,0.07) 1px,transparent 1px);background-size:8px 8px;pointer-events:none;}
+
+/* ═══ EMOTION MATRIX ═══ */
+.emo-matrix{padding:6px 8px;}
+.emo-row{display:flex;align-items:center;gap:6px;margin-bottom:4px;}
+.emo-ico{font-size:13px;width:18px;flex-shrink:0;}
+.emo-name{font-size:6px;color:#222;letter-spacing:1px;width:50px;flex-shrink:0;text-transform:uppercase;}
+.emo-track{flex:1;height:4px;background:#080808;position:relative;overflow:hidden;}
+/* Pixel segmented track */
+.emo-track::before{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent,transparent 3px,var(--bg) 3px,var(--bg) 4px);
+  z-index:2;pointer-events:none;
+}
+.emo-fill{height:100%;transition:width 0.4s;}
+.emo-pct{font-size:7px;color:#222;width:22px;text-align:right;font-family:'Share Tech Mono',monospace;}
+
+/* ═══ ASCII PANEL DECORATORS ═══ */
+.ascii-panel-deco{
+  font-family:'VT323',monospace;
+  font-size:9px;color:rgba(0,42,255,0.12);
+  letter-spacing:0;line-height:1;
+  white-space:pre;
+  padding:4px 8px;
+  overflow:hidden;
+  height:28px;
+  display:flex;align-items:center;
+}
+
+/* ═══ FOOTER ═══ */
+footer{
+  position:relative;z-index:100;
+  background:#000;
+  border-top:1px solid rgba(0,42,255,0.2);
+  height:28px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 10px;
+  overflow:hidden;
+}
+footer::before{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent,transparent 8px,rgba(0,42,255,0.02) 8px,rgba(0,42,255,0.02) 9px);
+  pointer-events:none;
+}
+.ft-left{display:flex;align-items:center;gap:16px;}
+.ft-item{font-size:7px;color:#1a1a1a;letter-spacing:1.5px;display:flex;align-items:center;gap:4px;}
+.ft-dot{width:4px;height:4px;}
+.ft-dot.g{background:var(--ng);box-shadow:0 0 3px var(--ng);}
+.ft-dot.b{background:var(--kb);}
+.ft-dot.y{background:var(--am);}
+.ft-right{font-size:7px;color:#1a1a1a;letter-spacing:2px;position:relative;z-index:1;}
+
+/* ═══ GLITCH EFFECT ═══ */
+.glitch{position:relative;}
+.glitch::before,.glitch::after{
+  content:attr(data-text);
+  position:absolute;top:0;left:0;width:100%;height:100%;
+}
+.glitch::before{left:2px;text-shadow:-1px 0 var(--cr);clip:rect(0,9999px,0,0);animation:g1 2.5s infinite linear alternate;}
+.glitch::after{left:-2px;text-shadow:-1px 0 var(--kb);animation:g2 1.8s infinite linear alternate;}
+@keyframes g1{
+  0%{clip:rect(10px,9999px,35px,0);}20%{clip:rect(60px,9999px,85px,0);}
+  40%{clip:rect(20px,9999px,45px,0);}60%{clip:rect(70px,9999px,90px,0);}
+  80%{clip:rect(5px,9999px,25px,0);}100%{clip:rect(50px,9999px,75px,0);}
+}
+@keyframes g2{
+  0%{clip:rect(55px,9999px,80px,0);}25%{clip:rect(20px,9999px,45px,0);}
+  50%{clip:rect(80px,9999px,105px,0);}75%{clip:rect(40px,9999px,65px,0);}
+  100%{clip:rect(15px,9999px,40px,0);}
+}
+
+/* ═══ TOAST ═══ */
+#toast{
+  position:fixed;bottom:40px;left:50%;transform:translateX(-50%);
+  background:#000;border:1px solid rgba(0,42,255,0.4);
+  color:var(--ng);font-size:9px;padding:5px 14px;
+  letter-spacing:2px;opacity:0;transition:opacity 0.2s;
+  z-index:9999;white-space:nowrap;
+  font-family:'Share Tech Mono',monospace;
+}
+
+/* ═══ VOXEL VISUALIZER (CSS) ═══ */
+.voxel-emo{
+  display:grid;grid-template-columns:repeat(5,10px);
+  gap:2px;padding:8px;
+  position:relative;z-index:1;
+}
+.voxel-cell{
+  width:10px;height:10px;
+  background:#0a0a0a;
+  transition:background 0.3s,box-shadow 0.3s;
+}
+.voxel-cell.v{background:var(--kb);box-shadow:0 0 4px var(--kb);}
+
+/* ═══ NODE STATUS GRID ═══ */
+.node-grid{padding:8px;display:grid;grid-template-columns:repeat(8,1fr);gap:3px;}
+.node{
+  aspect-ratio:1;
+  background:#080a0e;
+  border:1px solid rgba(255,255,255,0.03);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'VT323',monospace;font-size:8px;color:#1a1a1a;
+  transition:all 0.3s;cursor:default;
+}
+.node.active{background:rgba(0,42,255,0.2);border-color:var(--kb);color:var(--kb);}
+.node.hot{background:rgba(57,255,20,0.15);border-color:var(--ng);color:var(--ng);}
+
+/* ═══ ASCII BAR GRAPH ═══ */
+.ascii-bars{padding:4px 8px 8px;font-family:'VT323',monospace;font-size:10px;color:#222;}
+.a-bar-row{display:flex;align-items:center;gap:4px;margin-bottom:2px;}
+.a-bar-label{width:18px;font-size:9px;color:#333;flex-shrink:0;}
+.a-bar-track{flex:1;letter-spacing:0;height:10px;display:flex;align-items:center;}
+.a-bar-fill{color:var(--kb);font-size:9px;letter-spacing:-1px;overflow:hidden;white-space:nowrap;transition:width 0.4s;}
+.a-bar-pct{font-size:8px;color:#222;margin-left:4px;min-width:24px;}
+
+/* ═══ SCAN EFFECT on face detect ═══ */
+#scan-line{
+  position:absolute;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(0,42,255,0.8),transparent);
+  top:0;pointer-events:none;z-index:15;
+  animation:scan-v 2s linear infinite;
+  opacity:0;
+}
+#scan-line.active{opacity:1;}
+@keyframes scan-v{
+  0%{top:0%;opacity:0;}
+  5%{opacity:1;}
+  95%{opacity:1;}
+  100%{top:100%;opacity:0;}
+}
+</style>
+</head>
+<body>
+
+<!-- ░░░ LOADER ░░░ -->
+<div id="loader">
+  <div class="loader-box px-corner px-corner-b">
+    <div class="ascii-art">
+ ███████╗ ██████╗ ██████╗ ██╗  ██╗██╗███████╗    ██████╗ ███████╗    ██╗   ██╗ ██╗ ██████╗ 
+ ██╔════╝██╔═══██╗██╔══██╗██║  ██║██║██╔════╝   ██╔═══██╗██╔════╝    ██║   ██║███║██╔═████╗
+ ███████╗██║   ██║██████╔╝███████║██║█████╗     ██║   ██║███████╗    ██║   ██║╚██║██║██╔██║
+ ╚════██║██║   ██║██╔═══╝ ██╔══██║██║██╔══╝     ██║   ██║╚════██║    ╚██╗ ██╔╝ ██║████╔╝██║
+ ███████║╚██████╔╝██║     ██║  ██║██║███████╗   ╚██████╔╝███████║     ╚████╔╝  ██║╚██████╔╝
+ ╚══════╝ ╚═════╝ ╚═╝     ╚═╝  ╚═╝╚═╝╚══════╝   ╚═════╝ ╚══════╝      ╚═══╝   ╚═╝ ╚═════╝ </div>
+    <div class="ascii-sub">◈ NEURAL FACE MATRIX // KLEIN BLUE ENGINE ◈</div>
+    <div class="boot-lines">
+      <div class="boot-line" id="bl0">SOPHIE_ENGINE v10.0 // BOOTING NEURAL FABRIC</div>
+      <div class="boot-line" id="bl1">LOADING 468-POINT FACIAL LANDMARK MATRIX</div>
+      <div class="boot-line" id="bl2">CALIBRATING HALFTONE CHROMATIC FILTER</div>
+      <div class="boot-line" id="bl3">LINKING THREE.JS WIREFRAME RENDERER</div>
+      <div class="boot-line" id="bl4">ESTABLISHING WEBCAM HARNESS</div>
+      <div class="boot-line" id="bl5">INITIALIZING EMOTION DECODER v10</div>
+    </div>
+    <div class="progress-bar"><div id="boot-progress"></div></div>
+    <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:8px;color:#1a1a1a;letter-spacing:1px;">
+      <span id="boot-pct">0%</span>
+      <span>◈◈◈ HARSHU // SOPHIE_OS v10.0 ◈◈◈</span>
+    </div>
+  </div>
+</div>
+
+<!-- ░░░ HEADER ░░░ -->
+<header>
+  <div class="hdr-brand">
+    <div class="brand-ascii">╔══╗&#10;║██║&#10;╚══╝</div>
+    <div>
+      <div class="brand-name glitch" data-text="SOPHIE_OS">SOPHIE_OS</div>
+      <div class="brand-ver">NEURAL FACE LAB // v10.0 // 2026</div>
+    </div>
+  </div>
+  <div class="hdr-marquee">
+    <div class="marquee-txt">
+      ◈ MEDIAPIPE FACE MESH v0.4 ACTIVE &nbsp;&nbsp;&nbsp; ◈ 468 FACIAL LANDMARKS &nbsp;&nbsp;&nbsp; ◈ REAL-TIME EMOTION CLASSIFIER v10 &nbsp;&nbsp;&nbsp; ◈ THREE.JS WIREFRAME ENGINE &nbsp;&nbsp;&nbsp; ◈ KLEIN BLUE HALFTONE FILTER &nbsp;&nbsp;&nbsp; ◈ ASCII NEURAL INTERFACE LAB &nbsp;&nbsp;&nbsp; ◈ VOXEL EMOTION DISPLAY ONLINE &nbsp;&nbsp;&nbsp;
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="hdr-chip live"><div class="dot-pulse"></div>LIVE</div>
+    <div class="hdr-chip warn" id="cam-chip">◈ CAMERA</div>
+    <div class="hdr-chip" id="face-chip" style="color:#1a1a1a;">NO FACE</div>
+    <div id="hdr-clock">00:00:00</div>
+  </div>
+</header>
+
+<!-- ░░░ MAIN ░░░ -->
+<main>
+
+  <!-- LEFT DOCK -->
+  <div class="left-dock">
+    <div class="dock-label">SYS</div>
+    <div class="dock-btn" title="Info" onclick="showToast('SOPHIE_OS v10.0 // 468-LANDMARK FACE MESH')">ℹ️</div>
+    <div class="dock-btn" title="Flip" onclick="flipCam()">🔄</div>
+    <div class="dock-btn" title="Reset" onclick="resetFace()">♻️</div>
+    <div class="dock-div"></div>
+    <div class="dock-label">FX</div>
+    <div class="dock-btn" title="Color" onclick="cycleColor()">🎨</div>
+    <div class="dock-btn" title="Screenshot" onclick="showToast('📸 SCREENSHOT QUEUED')">📸</div>
+    <div class="dock-div"></div>
+    <div class="dock-label">DBG</div>
+    <div class="dock-btn" title="Debug" onclick="showToast('DEBUG MODE ENABLED')">🔬</div>
+  </div>
+
+  <!-- CENTER VIEWPORT -->
+  <div class="center">
+    <div class="vp-header">
+      <div class="vp-title">
+        <div class="vp-blink"></div>
+        WIREFRAME_LIVE.OBJ
+        <span style="font-size:8px;color:#1a1a1a;letter-spacing:2px;" id="vert-ct">468 VTX</span>
+      </div>
+      <div class="vp-tabs">
+        <div class="vp-tab on" id="t-wire" onclick="setTab('wire')">MESH</div>
+        <div class="vp-tab" id="t-pts" onclick="setTab('pts')">POINTS</div>
+        <div class="vp-tab" id="t-axes" onclick="setTab('axes')">AXES</div>
+      </div>
+      <span id="tracker-pill">CONNECTING</span>
+    </div>
+
+    <div class="viewport-wrap" id="vp-wrap">
+      <!-- Pixel corners -->
+      <div class="vp-px-corner tl"></div>
+      <div class="vp-px-corner tr"></div>
+      <div class="vp-px-corner bl"></div>
+      <div class="vp-px-corner br"></div>
+      <!-- Reticle -->
+      <div class="reticle"></div>
+      <!-- Ghost text -->
+      <div id="ghost-txt">AWAITING FACE</div>
+      <!-- ASCII HUD corners -->
+      <div class="vp-ascii-border vp-ascii-tl">RES:1920×1080<br>FPS:60 // CPU:OK</div>
+      <div class="vp-ascii-border vp-ascii-br" id="hud-xyz">X:0.000 Y:0.000 Z:0.000</div>
+      <div class="vp-ascii-border vp-ascii-bl" id="hud-status">● DRAG TO ROTATE WIREFRAME</div>
+      <div class="vp-ascii-border vp-ascii-tr" style="font-size:8px;line-height:1.3;">
+        <span id="mesh-verts">VTX:468</span><br>
+        <span id="mesh-edges">EDG:---</span>
+      </div>
+      <!-- Scan line -->
+      <div id="scan-line"></div>
+      <!-- PIP Cam -->
+      <div class="pip-cam"><video id="webcam" autoplay playsinline muted></video></div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right">
+
+    <!-- ASCII DECO TOP -->
+    <div class="ascii-panel-deco">╔═══════════════════════════════════╗</div>
+
+    <!-- EMOTION ZONE -->
+    <div class="rp-sec">
+      <div class="rp-head">
+        <span class="rp-ht">◈ IOS EMOTION CLASSIFIER</span>
+        <span class="badge badge-g">● ACTIVE</span>
+      </div>
+      <div class="emo-zone">
+        <div class="emo-ascii-deco">·  ·  ·  · ◈◈◈ FACE_NODE ◈◈◈ ·  ·  ·  ·</div>
+        <div id="emoji-disp">😐</div>
+        <div id="emoji-lbl">NEUTRAL STATE</div>
+        <!-- Voxel display -->
+        <div class="voxel-emo" id="voxel-emo" style="margin-top:6px;">
+          <!-- filled by JS -->
+        </div>
+        <div class="conf-wrap">
+          <div class="conf-row">
+            <span>CONFIDENCE MATRIX</span>
+            <span id="conf-val">97.0%</span>
+          </div>
+          <div class="conf-bg"><div id="conf-fill" style="width:97%;"></div></div>
+          <!-- Segmented pixel bar -->
+          <div class="seg-bar" id="seg-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTORY BUFFER -->
+    <div class="rp-sec">
+      <div class="rp-head">
+        <span class="rp-ht">◈ HISTORY BUFFER</span>
+        <span class="badge badge-b">8 FRAMES</span>
+      </div>
+      <div class="hist-wrap" id="hist-wrap">
+        <div class="hist-item">😐</div><div class="hist-item">😐</div>
+        <div class="hist-item">😐</div><div class="hist-item">😐</div>
+        <div class="hist-item">😐</div><div class="hist-item">😐</div>
+        <div class="hist-item">😐</div><div class="hist-item">😐</div>
+      </div>
+    </div>
+
+    <!-- NODE STATUS GRID -->
+    <div class="rp-sec">
+      <div class="rp-head">
+        <span class="rp-ht">◈ LANDMARK_NODE_MATRIX</span>
+        <span class="badge badge-b">32 NODES</span>
+      </div>
+      <div class="node-grid" id="node-grid">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <!-- DITHER CANVAS -->
+    <div class="rp-sec">
+      <div class="rp-head">
+        <span class="rp-ht">◈ HALFTONE_CHROMA.CV</span>
+        <span class="badge badge-b">KLEIN BLUE</span>
+      </div>
+      <div class="dither-wrap">
+        <canvas id="cv-canvas"></canvas>
+      </div>
+    </div>
+
+    <!-- ASCII BAR GRAPH (emotion) -->
+    <div class="rp-sec">
+      <div class="rp-head">
+        <span class="rp-ht">◈ PROBABILITY MATRIX</span>
+        <span class="badge badge-r">REAL-TIME</span>
+      </div>
+      <div class="ascii-bars">
+        <div class="a-bar-row"><span class="a-bar-label">NEU</span><div class="a-bar-track"><div class="a-bar-fill" id="ab-neutral" style="width:90%;">████████████████████████████████████</div></div><span class="a-bar-pct" id="abp-neutral">90%</span></div>
+        <div class="a-bar-row"><span class="a-bar-label">SMI</span><div class="a-bar-track"><div class="a-bar-fill" id="ab-smile" style="width:0%;color:var(--ng);">░</div></div><span class="a-bar-pct" id="abp-smile">0%</span></div>
+        <div class="a-bar-row"><span class="a-bar-label">SHK</span><div class="a-bar-track"><div class="a-bar-fill" id="ab-shock" style="width:0%;color:var(--cr);">░</div></div><span class="a-bar-pct" id="abp-shock">0%</span></div>
+        <div class="a-bar-row"><span class="a-bar-label">SLP</span><div class="a-bar-track"><div class="a-bar-fill" id="ab-sleep" style="width:0%;color:var(--am);">░</div></div><span class="a-bar-pct" id="abp-sleep">0%</span></div>
+        <div class="a-bar-row"><span class="a-bar-label">ANG</span><div class="a-bar-track"><div class="a-bar-fill" id="ab-angry" style="width:0%;color:#ff3300;">░</div></div><span class="a-bar-pct" id="abp-angry">0%</span></div>
+        <div class="a-bar-row"><span class="a-bar-label">WNK</span><div class="a-bar-track"><div class="a-bar-fill" id="ab-wink" style="width:0%;color:#cc44ff;">░</div></div><span class="a-bar-pct" id="abp-wink">0%</span></div>
+      </div>
+    </div>
+
+    <!-- TELEMETRY -->
+    <div class="rp-sec">
+      <div class="rp-head">
+        <span class="rp-ht">◈ TELEMETRY_MATRIX</span>
+        <span class="badge badge-y">LIVE</span>
+      </div>
+      <div class="tele-grid">
+        <div class="tele-cell"><div class="tele-lbl">EYES OPEN</div><div class="tele-val" id="t-eyes">0.000</div></div>
+        <div class="tele-cell"><div class="tele-lbl">SMILE SCR</div><div class="tele-val" id="t-smile">0.00%</div></div>
+        <div class="tele-cell"><div class="tele-lbl">BROW DIFF</div><div class="tele-val" id="t-brow">0.000</div></div>
+        <div class="tele-cell"><div class="tele-lbl">MOUTH W</div><div class="tele-val" id="t-mouth">0.000</div></div>
+        <div class="tele-cell-full">
+          <div class="tele-lbl" style="margin-bottom:4px;">NOSE_VECTOR XYZ</div>
+          <div style="display:flex;gap:10px;position:relative;z-index:1;">
+            <div><div style="font-size:6px;color:#1a1a1a;">X</div><div class="tele-val" style="font-size:16px;" id="t-nx">0.000</div></div>
+            <div><div style="font-size:6px;color:#1a1a1a;">Y</div><div class="tele-val" style="font-size:16px;" id="t-ny">0.000</div></div>
+            <div><div style="font-size:6px;color:#1a1a1a;">Z</div><div class="tele-val" style="font-size:16px;" id="t-nz">0.000</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ASCII FOOTER DECO -->
+    <div class="ascii-panel-deco">╚═══════════════════════════════════╝</div>
+
+  </div>
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="ft-left">
+    <div class="ft-item"><div class="ft-dot g"></div>SYSTEM ONLINE</div>
+    <div class="ft-item"><div class="ft-dot b"></div>FACE_MESH v0.4</div>
+    <div class="ft-item"><div class="ft-dot y"></div>THREE.JS r128</div>
+    <div class="ft-item" style="color:#111;letter-spacing:1px;" id="ft-fps">FPS:60</div>
+  </div>
+  <div class="ft-right">PORTFOLIO BY HARSHU ◈ SOPHIE_OS v10.0 ◈ 2026</div>
+</footer>
+
+<div id="toast"></div>
+
+<script>
+/* ─── CLOCK ─── */
+const clockEl=document.getElementById('hdr-clock');
+function tick(){const n=new Date();clockEl.textContent=n.toLocaleTimeString('en-US',{hour12:false});}
+setInterval(tick,1000);tick();
+
+/* ─── TOAST ─── */
+const toastEl=document.getElementById('toast');
+function showToast(m){
+  toastEl.textContent='◈ '+m+' ◈';
+  toastEl.style.opacity='1';
+  clearTimeout(showToast._t);
+  showToast._t=setTimeout(()=>toastEl.style.opacity='0',2500);
+}
+
+/* ─── INIT VOXEL DISPLAY ─── */
+const voxelWrap=document.getElementById('voxel-emo');
+for(let i=0;i<25;i++){
+  const c=document.createElement('div');c.className='voxel-cell';c.id='vx'+i;
+  voxelWrap.appendChild(c);
+}
+const voxelPatterns={
+  '😐':[0,0,0,0,0, 0,1,0,1,0, 0,0,0,0,0, 1,1,1,1,1, 0,0,0,0,0],
+  '😊':[0,0,0,0,0, 0,1,0,1,0, 0,0,0,0,0, 1,0,0,0,1, 0,1,1,1,0],
+  '😱':[1,0,1,0,1, 0,1,0,1,0, 1,0,0,0,1, 0,1,1,1,0, 0,1,1,1,0],
+  '😴':[0,1,0,1,0, 0,0,0,0,0, 1,1,1,1,1, 0,0,0,0,0, 0,1,0,1,0],
+  '😡':[1,1,0,1,1, 0,0,0,0,0, 1,1,1,1,1, 1,0,0,0,1, 1,0,0,0,1],
+  '😉':[0,1,0,1,0, 0,1,0,0,0, 0,0,0,0,0, 1,0,0,0,1, 0,1,1,1,0],
+};
+function updateVoxel(emoji){
+  const p=voxelPatterns[emoji]||voxelPatterns['😐'];
+  for(let i=0;i<25;i++){
+    const c=document.getElementById('vx'+i);
+    if(p[i])c.classList.add('v');else c.classList.remove('v');
+  }
+}
+updateVoxel('😐');
+
+/* ─── SEGMENTED BAR INIT ─── */
+const segBar=document.getElementById('seg-bar');
+for(let i=0;i<20;i++){
+  const s=document.createElement('div');s.className='seg';s.id='sg'+i;
+  segBar.appendChild(s);
+}
+function updateSegBar(pct){
+  const lit=Math.round(pct/5);
+  for(let i=0;i<20;i++){
+    const s=document.getElementById('sg'+i);
+    if(i<lit)s.classList.add('lit');else s.classList.remove('lit');
+  }
+}
+updateSegBar(97);
+
+/* ─── NODE GRID INIT ─── */
+const nodeGrid=document.getElementById('node-grid');
+for(let i=0;i<32;i++){
+  const n=document.createElement('div');
+  n.className='node';n.id='nd'+i;
+  n.textContent=i.toString(16).toUpperCase().padStart(2,'0');
+  nodeGrid.appendChild(n);
+}
+function pulseNodes(lm){
+  if(!lm)return;
+  const keyIdxs=[4,13,14,61,291,159,145,386,374,105,285,10,152];
+  for(let i=0;i<32;i++){
+    const n=document.getElementById('nd'+i);
+    n.classList.remove('active','hot');
+  }
+  keyIdxs.forEach((ki,ii)=>{
+    if(ii<32){
+      const n=document.getElementById('nd'+(ii%32));
+      if(n){n.classList.add(ii<5?'hot':'active');}
+    }
+  });
+}
+
+/* ─── BOOT SEQUENCE ─── */
+const bootMsgs=[
+  'SOPHIE_ENGINE v10.0 // BOOTING NEURAL FABRIC',
+  'LOADING 468-POINT FACIAL LANDMARK MATRIX',
+  'CALIBRATING HALFTONE CHROMATIC FILTER',
+  'LINKING THREE.JS WIREFRAME RENDERER',
+  'ESTABLISHING WEBCAM HARNESS',
+  'INITIALIZING EMOTION DECODER v10'
+];
+let bi=0;
+const bootProg=document.getElementById('boot-progress');
+const bootPct=document.getElementById('boot-pct');
+const bootInt=setInterval(()=>{
+  if(bi<bootMsgs.length){
+    const el=document.getElementById('bl'+bi);
+    if(el){el.classList.add('done');}
+    bi++;
+  }
+  const p=Math.min(100,Math.round((bi/bootMsgs.length)*100));
+  bootProg.style.width=p+'%';
+  bootPct.textContent=p+'%';
+  if(p>=100){
+    clearInterval(bootInt);
+    setTimeout(()=>{
+      const ld=document.getElementById('loader');
+      ld.classList.add('fade-out');
+      setTimeout(()=>ld.style.display='none',800);
+    },600);
+  }
+},220);
+
+/* ─── THREE.JS ─── */
+const container=document.getElementById('vp-wrap');
+const scene=new THREE.Scene();
+const cam3=new THREE.PerspectiveCamera(45,1,0.1,100);
+cam3.position.set(0,0,4.5);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setClearColor(0x000000,0);
+container.appendChild(renderer.domElement);
+renderer.domElement.style.position='absolute';
+renderer.domElement.style.inset='0';
+
+function resizeR(){
+  const w=container.clientWidth,h=container.clientHeight;
+  cam3.aspect=w/h;cam3.updateProjectionMatrix();
+  renderer.setSize(w,h);
+}
+resizeR();
+window.addEventListener('resize',resizeR);
+
+const TOTAL=468;
+const faceGeo=new THREE.BufferGeometry();
+const dynPos=new Float32Array(TOTAL*3);
+const restPos=new Float32Array(TOTAL*3);
+
+function initHead(){
+  for(let i=0;i<TOTAL;i++){
+    const phi=Math.acos(-1+(2*i)/TOTAL);
+    const theta=Math.sqrt(TOTAL*Math.PI)*phi;
+    let x=Math.sin(phi)*Math.cos(theta)*1.15;
+    let y=-Math.cos(phi)*1.5;
+    let z=Math.sin(phi)*Math.sin(theta)*1.05;
+    if(y<0){const jf=1+(y/1.5)*0.35;x*=jf;z*=jf;}
+    const nd=Math.sqrt(x*x+Math.pow(y+0.05,2));
+    if(nd<0.3&&z>0)z+=(1-nd/0.3)*0.45;
+    restPos[i*3]=x;restPos[i*3+1]=y;restPos[i*3+2]=z;
+    dynPos[i*3]=x;dynPos[i*3+1]=y;dynPos[i*3+2]=z;
+  }
+  triangulate();
+}
+
+function triangulate(){
+  const idx=[];
+  for(let i=0;i<TOTAL;i++){
+    const p1={x:restPos[i*3],y:restPos[i*3+1],z:restPos[i*3+2]};
+    const dists=[];
+    for(let j=0;j<TOTAL;j++){
+      if(i===j)continue;
+      const d=Math.sqrt(Math.pow(p1.x-restPos[j*3],2)+Math.pow(p1.y-restPos[j*3+1],2)+Math.pow(p1.z-restPos[j*3+2],2));
+      dists.push({index:j,dist:d});
+    }
+    dists.sort((a,b)=>a.dist-b.dist);
+    for(let k=0;k<4;k++){
+      if(dists[k].dist<0.26&&i<dists[k].index)idx.push(i,dists[k].index);
+    }
+  }
+  faceGeo.setIndex(idx);
+  faceGeo.setAttribute('position',new THREE.BufferAttribute(dynPos,3));
+  faceGeo.attributes.position.needsUpdate=true;
+  document.getElementById('mesh-edges').textContent='EDG:'+Math.floor(idx.length/2);
+}
+initHead();
+
+const COLORS=[0x002aff,0x39ff14,0xff0066,0xffcc00,0x00ffff];
+let wci=0;
+const wireMat=new THREE.LineBasicMaterial({color:COLORS[0],transparent:true,opacity:0.8,blending:THREE.AdditiveBlending});
+const faceLines=new THREE.LineSegments(faceGeo,wireMat);
+scene.add(faceLines);
+
+const ptsMat=new THREE.PointsMaterial({color:COLORS[0],size:0.022,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending});
+const ptGeo=new THREE.BufferGeometry();
+ptGeo.setAttribute('position',new THREE.BufferAttribute(dynPos.slice(),3));
+const facePoints=new THREE.Points(ptGeo,ptsMat);
+facePoints.visible=false;
+scene.add(facePoints);
+
+const axesHelper=new THREE.AxesHelper(2);
+axesHelper.visible=false;
+scene.add(axesHelper);
+
+// Stars / particle field
+const sgeo=new THREE.BufferGeometry();
+const sp=new Float32Array(90*3);
+for(let i=0;i<270;i++)sp[i]=(Math.random()-0.5)*9;
+sgeo.setAttribute('position',new THREE.BufferAttribute(sp,3));
+const sMat=new THREE.PointsMaterial({color:0x112266,size:0.012,transparent:true,opacity:0.4});
+const stars=new THREE.Points(sgeo,sMat);
+scene.add(stars);
+
+let currentTab='wire';
+function setTab(t){
+  currentTab=t;
+  ['wire','pts','axes'].forEach(x=>document.getElementById('t-'+x).classList.remove('on'));
+  document.getElementById('t-'+t).classList.add('on');
+  faceLines.visible=t==='wire';
+  facePoints.visible=t==='pts';
+  axesHelper.visible=t==='axes';
+}
+function cycleColor(){
+  wci=(wci+1)%COLORS.length;
+  wireMat.color.setHex(COLORS[wci]);
+  ptsMat.color.setHex(COLORS[wci]);
+  showToast('WIREFRAME COLOR CYCLED');
+}
+
+// Mouse rotate
+let isDrag=false,prevM={x:0,y:0},tRot={x:0,y:0};
+let trackingActive=false;
+window.addEventListener('mousedown',e=>{isDrag=true;prevM={x:e.clientX,y:e.clientY};});
+window.addEventListener('mousemove',e=>{
+  if(!trackingActive&&isDrag){
+    tRot.y+=(e.clientX-prevM.x)*0.008;
+    tRot.x+=(e.clientY-prevM.y)*0.008;
+    tRot.x=Math.max(-0.8,Math.min(0.8,tRot.x));
+    prevM={x:e.clientX,y:e.clientY};
+  }
+  if(!trackingActive&&!isDrag){
+    tRot.y=((e.clientX/window.innerWidth)-0.5)*0.8;
+    tRot.x=((e.clientY/window.innerHeight)-0.5)*0.5;
+  }
+});
+window.addEventListener('mouseup',()=>isDrag=false);
+window.addEventListener('touchstart',e=>{isDrag=true;prevM={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
+window.addEventListener('touchmove',e=>{
+  if(!trackingActive&&isDrag){
+    tRot.y+=(e.touches[0].clientX-prevM.x)*0.008;
+    tRot.x+=(e.touches[0].clientY-prevM.y)*0.008;
+    prevM={x:e.touches[0].clientX,y:e.touches[0].clientY};
+  }
+},{passive:true});
+window.addEventListener('touchend',()=>isDrag=false);
+
+let fpsFrames=0,fpsLast=Date.now();
+function animate(){
+  requestAnimationFrame(animate);
+  if(!trackingActive){
+    faceLines.rotation.y+=(tRot.y-faceLines.rotation.y)*0.08;
+    faceLines.rotation.x+=(tRot.x-faceLines.rotation.x)*0.08;
+    facePoints.rotation.copy(faceLines.rotation);
+    if(!isDrag)faceLines.position.y=Math.sin(Date.now()*0.001)*0.06;
+  }
+  stars.rotation.y+=0.0003;
+  renderer.render(scene,cam3);
+  fpsFrames++;
+  const now=Date.now();
+  if(now-fpsLast>1000){
+    document.getElementById('ft-fps').textContent='FPS:'+fpsFrames;
+    fpsFrames=0;fpsLast=now;
+  }
+}
+animate();
+
+/* ─── HISTORY ─── */
+let emoHist=Array(8).fill('😐');
+function pushHist(e){
+  emoHist.unshift(e);emoHist=emoHist.slice(0,8);
+  const w=document.getElementById('hist-wrap');
+  w.innerHTML=emoHist.map((x,i)=>`<div class="hist-item" style="opacity:${i===0?1:Math.max(0.1,0.9-i*0.1)};${i===0?'border-color:rgba(0,42,255,0.4);background:#0d0f18;':''}">${x}</div>`).join('');
+}
+
+/* ─── WEBCAM ─── */
+const video=document.getElementById('webcam');
+let localStream=null,isFront=true,hasSaved=false;
+const scanLine=document.getElementById('scan-line');
+
+async function initCam(front=true){
+  const pill=document.getElementById('tracker-pill');
+  pill.textContent='CAPTURING';pill.style.color='var(--am)';
+  if(localStream)localStream.getTracks().forEach(t=>t.stop());
+  try{
+    localStream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:front?'user':'environment',width:{ideal:480},height:{ideal:360}},audio:false
+    });
+    video.srcObject=localStream;
+    await video.play();
+    pill.textContent='ACTIVE';pill.style.color='var(--ng)';
+    document.getElementById('cam-chip').style.color='var(--ng)';
+    document.getElementById('hud-status').textContent='● CAMERA ACTIVE // SMILE, WINK, YAWN';
+    const cu=new Camera(video,{
+      onFrame:async()=>{
+        if(video.readyState===video.HAVE_ENOUGH_DATA){
+          await faceMesh.send({image:video});
+          runDither();
+        }
+      },width:480,height:360
+    });
+    cu.start();
+  }catch(e){
+    console.warn('No camera:',e);
+    pill.textContent='DEMO';pill.style.color='#ff6600';
+    document.getElementById('hud-status').textContent='⚠ NO CAMERA // DRAG TO ROTATE';
+    const ld=document.getElementById('loader');
+    ld.classList.add('fade-out');
+    setTimeout(()=>ld.style.display='none',600);
+  }
+}
+function flipCam(){isFront=!isFront;initCam(isFront);showToast('CAMERA FLIPPED');}
+function resetFace(){hasSaved=false;showToast('MESH RESET');}
+
+/* ─── DITHER ─── */
+const cvCanvas=document.getElementById('cv-canvas');
+const cvCtx=cvCanvas.getContext('2d');
+function runDither(){
+  if(video.paused||video.ended)return;
+  cvCanvas.width=cvCanvas.clientWidth||248;
+  cvCanvas.height=cvCanvas.clientHeight||98;
+  cvCtx.drawImage(video,0,0,cvCanvas.width,cvCanvas.height);
+  const img=cvCtx.getImageData(0,0,cvCanvas.width,cvCanvas.height);
+  const d=img.data;
+  for(let i=0;i<d.length;i+=4){
+    const g=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+    const x=(i/4)%cvCanvas.width,y=Math.floor((i/4)/cvCanvas.width);
+    const dotSize=6;
+    const dot=((x%dotSize<1)&&(y%dotSize<1))?255:0;
+    const v=g>100?255:dot*0.4;
+    d[i]=v*0.02;d[i+1]=v*0.1;d[i+2]=v;
+  }
+  cvCtx.putImageData(img,0,0);
+}
+
+/* ─── MEDIAPIPE ─── */
+const faceMesh=new FaceMesh({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}`});
+faceMesh.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
+
+faceMesh.onResults(results=>{
+  if(results.multiFaceLandmarks&&results.multiFaceLandmarks.length>0){
+    if(!trackingActive){
+      trackingActive=true;
+      document.getElementById('ghost-txt').style.opacity='0';
+      const pill=document.getElementById('tracker-pill');
+      pill.textContent='◉ LOCKED';
+      pill.style.color='#fff';pill.style.background='var(--kb)';pill.style.borderColor='var(--kb)';
+      document.getElementById('face-chip').style.color='var(--ng)';
+      document.getElementById('face-chip').textContent='FACE LOCKED';
+      scanLine.classList.add('active');
+    }
+    const lm=results.multiFaceLandmarks[0];
+    if(!hasSaved){
+      for(let i=0;i<TOTAL;i++){
+        restPos[i*3]=(lm[i].x-0.5)*-3.2;
+        restPos[i*3+1]=(lm[i].y-0.5)*-4.2;
+        restPos[i*3+2]=lm[i].z*-3.2;
+      }
+      triangulate();hasSaved=true;
+      showToast('FACE CALIBRATED');
+      const ld=document.getElementById('loader');
+      ld.classList.add('fade-out');setTimeout(()=>ld.style.display='none',500);
+    }
+    analyze(lm);
+    pulseNodes(lm);
+    const pos=faceLines.geometry.attributes.position;
+    for(let i=0;i<TOTAL;i++){pos.setXYZ(i,(lm[i].x-0.5)*-3.2,(lm[i].y-0.5)*-4.2,lm[i].z*-3.2);}
+    pos.needsUpdate=true;
+    const ppos=facePoints.geometry.attributes.position;
+    for(let i=0;i<TOTAL;i++)ppos.setXYZ(i,pos.getX(i),pos.getY(i),pos.getZ(i));
+    ppos.needsUpdate=true;
+    const n=lm[4];
+    faceLines.rotation.y=(n.x-0.5)*-1.5;
+    faceLines.rotation.x=(n.y-0.5)*1.5;
+    facePoints.rotation.copy(faceLines.rotation);
+    document.getElementById('hud-xyz').textContent=`X:${n.x.toFixed(3)} Y:${n.y.toFixed(3)} Z:${n.z.toFixed(3)}`;
+    document.getElementById('t-nx').textContent=n.x.toFixed(3);
+    document.getElementById('t-ny').textContent=n.y.toFixed(3);
+    document.getElementById('t-nz').textContent=n.z.toFixed(3);
+  }else{
+    if(trackingActive){
+      trackingActive=false;
+      document.getElementById('ghost-txt').style.opacity='1';
+      const pill=document.getElementById('tracker-pill');
+      pill.textContent='STANDBY';pill.style.color='var(--am)';
+      pill.style.background='transparent';pill.style.borderColor='#222';
+      document.getElementById('face-chip').style.color='#1a1a1a';
+      document.getElementById('face-chip').textContent='NO FACE';
+      scanLine.classList.remove('active');
+    }
+  }
+});
+
+function dist(a,b){return Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2);}
+
+function analyze(lm){
+  const scale=dist(lm[10],lm[152]);
+  const leT=lm[159],leB=lm[145],reT=lm[386],reB=lm[374];
+  const la=dist(leT,leB)/scale,ra=dist(reT,reB)/scale;
+  const eyes=(la+ra)/2;
+  const lipT=lm[13],lipB=lm[14],cL=lm[61],cR=lm[291];
+  const mH=dist(lipT,lipB)/scale,mW=dist(cL,cR)/scale;
+  const mRatio=mH/mW;
+  const avgCy=(cL.y+cR.y)/2,cLy=(lipT.y+lipB.y)/2;
+  const smile=(cLy-avgCy)*10;
+  const browL=lm[105],browR=lm[285];
+  const blH=dist(browL,leT)/scale,brH=dist(browR,reT)/scale;
+  const browDiff=Math.abs(blH-brH);
+  const browW=dist(browL,browR)/scale;
+
+  document.getElementById('t-eyes').textContent=eyes.toFixed(3);
+  document.getElementById('t-smile').textContent=Math.max(0,Math.min(100,Math.floor(smile*300)))+'%';
+  document.getElementById('t-brow').textContent=browDiff.toFixed(3);
+  document.getElementById('t-mouth').textContent=mW.toFixed(3);
+
+  let emoji='😐',label='NEUTRAL STATE',conf=97;
+  let pN=90,pS=0,pSh=0,pSl=0,pA=0,pW=0;
+
+  if(mRatio>0.45&&eyes>0.035){emoji='😱';label='TOTALLY SHOCKED';conf=99;pSh=95;pN=5;}
+  else if(mRatio>0.45){emoji='😲';label='SURPRISED STATE';conf=92;pSh=75;pS=15;pN=10;}
+  else if(mRatio>0.35&&eyes<0.015){emoji='🥱';label='YAWNING / TIRED';conf=95;pSl=60;pN=40;}
+  else if(mW<0.18&&mH<0.10){emoji='😗';label='POUT DETECTED';conf=91;pN=50;pS=40;pW=10;}
+  else{
+    const lW=la<0.012&&ra>0.025,rW=ra<0.012&&la>0.025;
+    if(lW||rW){
+      if(mRatio>0.25){emoji='🤪';label='GOOFY OVERLOAD';conf=97;pW=90;pS=10;}
+      else{emoji='😉';label='WINK DETECTED';conf=95;pW=85;pS=10;pN=5;}
+    }else if(browDiff>0.05){emoji='🤨';label='SKEPTICAL MODE';conf=93;pN=50;pA=30;pW=20;}
+    else if(eyes<0.011){emoji='😴';label='SLEEP ENTRAINING';conf=100;pSl=95;pN=5;}
+    else if(smile>0.16){
+      if(eyes<0.019){emoji='😆';label='SQUINT LAUGHING';conf=97;pS=95;pN=5;}
+      else{emoji='😊';label='HAPPY VIBE';conf=Math.min(100,Math.floor(smile*320));pS=85;pN=15;}
+    }else if(smile<-0.06){emoji='😭';label='MELANCHOLY';conf=90;pN=30;pA=20;pSh=50;}
+    else if(browW<0.18){emoji='😡';label='FURIOUS STATE';conf=92;pA=85;pN=15;}
+    else{pN=90;}
+  }
+
+  function setBar(id,v){
+    const t=v+'%';const bar=document.getElementById('ab-'+id);const pct=document.getElementById('abp-'+id);
+    if(bar){
+      const blocks=Math.round(v/3);
+      bar.textContent='█'.repeat(blocks)||(v>0?'░':'░');
+      bar.style.width=v+'%';
+    }
+    if(pct)pct.textContent=t;
+  }
+  setBar('neutral',pN);setBar('smile',pS);setBar('shock',pSh);setBar('sleep',pSl);setBar('angry',pA);setBar('wink',pW);
+
+  updateEmojiDisp(emoji,label,conf);
+}
+
+let lastEmoji='';
+function updateEmojiDisp(emoji,label,conf){
+  if(emoji!==lastEmoji){
+    const d=document.getElementById('emoji-disp');
+    d.classList.remove('pop');void d.offsetWidth;d.classList.add('pop');
+    d.textContent=emoji;
+    document.getElementById('emoji-lbl').textContent=label;
+    const c=conf+'%';
+    document.getElementById('conf-fill').style.width=c;
+    document.getElementById('conf-val').textContent=c;
+    updateVoxel(emoji);
+    updateSegBar(conf);
+    pushHist(emoji);
+    lastEmoji=emoji;
+  }
+}
+
+window.onload=()=>initCam(isFron
